@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0">
+
+    <title>
+        Teacher Dashboard - Zenith Convent School
+    </title>
+
+    <link
+        rel="stylesheet"
+        href="style.css">
+
+</head>
+
+
+<body>
+
+
+<header class="hero">
+
+    <div class="school-badge">
+        🏫 ZENITH CONVENT SCHOOL
+    </div>
+
+    <h1>
+        TEACHER DASHBOARD
+    </h1>
+
+    <p>
+        House Vice Captain Election 2026
+    </p>
+
+</header>
+
+
+
+<main class="container">
+
+
+<!-- LOGIN -->
+
+<section
+    id="loginCard"
+    class="card">
+
+    <h2>
+        🔐 Teacher Login
+    </h2>
+
+    <p>
+        Only authorized school staff can access
+        the voting controls.
+    </p>
+
+
+    <input
+        id="email"
+        class="input"
+        type="email"
+        placeholder="Teacher email">
+
+
+    <input
+        id="password"
+        class="input"
+        type="password"
+        placeholder="Password">
+
+
+    <button
+        id="login"
+        class="button">
+
+        🔐 Login
+
+    </button>
+
+
+    <p id="loginMsg"></p>
+
+</section>
+
+
+
+
+<!-- DASHBOARD -->
+
+<section
+    id="dashboard"
+    class="card hidden">
+
+
+    <div class="dash-head">
+
+        <h2>
+            👨‍🏫 Election Control
+        </h2>
+
+
+        <button
+            id="logout"
+            class="button secondary">
+
+            Logout
+
+        </button>
+
+    </div>
+
+
+
+    <hr>
+
+
+
+    <h3>
+        ▶️ Start House Voting
+    </h3>
+
+    <p>
+        Teacher selects the House being supervised.
+    </p>
+
+
+
+    <div class="grid small">
+
+
+        <button
+            class="button housebtn"
+            data-house="Tilak">
+
+            🟠 Tilak
+
+        </button>
+
+
+        <button
+            class="button housebtn"
+            data-house="Pratap">
+
+            🔵 Pratap
+
+        </button>
+
+
+        <button
+            class="button housebtn"
+            data-house="Gandhi">
+
+            🟢 Gandhi
+
+        </button>
+
+
+        <button
+            class="button housebtn"
+            data-house="Tagore">
+
+            🟣 Tagore
+
+        </button>
+
+
+    </div>
+
+
+
+    <div
+        id="current"
+        class="session">
+
+        No active session.
+
+    </div>
+
+
+
+    <button
+        id="stop"
+        class="button danger">
+
+        ⛔ Stop Voting
+
+    </button>
+
+
+
+    <hr>
+
+
+
+    <!-- RESULTS -->
+
+    <h3>
+        📊 Election Results
+    </h3>
+
+
+    <p>
+        Results are visible only to authorized
+        teacher/admin accounts.
+    </p>
+
+
+    <button
+        id="refreshResults"
+        class="button secondary">
+
+        🔄 Refresh Results
+
+    </button>
+
+
+
+    <div
+        id="results"
+        class="results">
+
+    </div>
+
+
+</section>
+
+
+</main>
+
+
+
+<footer>
+
+    Zenith Convent School © 2026
+
+</footer>
+
+
+
+<!-- SUPABASE -->
+
+<script
+src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+</script>
+
+
+<script src="app.js"></script>
+
+
+
+<script>
+
+
+const {
+    createClient
+} = supabase;
+
+
+const db =
+    createClient(
+        SUPABASE_URL,
+        SUPABASE_KEY
+    );
+
+
+
+/* =========================
+   CHECK LOGIN
+========================= */
+
+async function checkLogin() {
+
+
+    const {
+        data
+    } = await db.auth.getSession();
+
+
+    if (
+        data.session
+    ) {
+
+        showDashboard();
+
+        loadCurrentSession();
+
+        loadResults();
+
+    }
+
+}
+
+
+
+/* =========================
+   LOGIN
+========================= */
+
+document
+.getElementById("login")
+.addEventListener(
+    "click",
+    async function() {
+
+
+        const email =
+            document
+            .getElementById("email")
+            .value
+            .trim();
+
+
+        const password =
+            document
+            .getElementById("password")
+            .value;
+
+
+
+        if (
+            !email ||
+            !password
+        ) {
+
+            showLoginMessage(
+                "Please enter email and password.",
+                true
+            );
+
+            return;
+
+        }
+
+
+
+        const {
+            error
+        } =
+        await db.auth
+        .signInWithPassword({
+
+            email:
+                email,
+
+            password:
+                password
+
+        });
+
+
+
+        if (error) {
+
+            showLoginMessage(
+                error.message,
+                true
+            );
+
+            return;
+
+        }
+
+
+
+        showLoginMessage(
+            "Login successful!",
+            false
+        );
+
+
+        showDashboard();
+
+
+        loadCurrentSession();
+
+        loadResults();
+
+    }
+);
+
+
+
+/* =========================
+   LOGOUT
+========================= */
+
+document
+.getElementById("logout")
+.addEventListener(
+    "click",
+    async function() {
+
+        await db.auth.signOut();
+
+        location.reload();
+
+    }
+);
+
+
+
+/* =========================
+   START HOUSE
+========================= */
+
+document
+.querySelectorAll(
+    ".housebtn"
+)
+.forEach(
+    button => {
+
+
+        button.addEventListener(
+            "click",
+            async function() {
+
+
+                const house =
+                    this.dataset.house;
+
+
+
+                const confirmStart =
+                    confirm(
+                        "Start voting for " +
+                        house +
+                        " House?"
+                    );
+
+
+                if (
+                    !confirmStart
+                ) {
+
+                    return;
+
+                }
+
+
+
+                /* STOP CURRENT SESSION */
+
+                const {
+                    error:
+                        stopError
+                } =
+                await db
+                .from(
+                    "voting_sessions"
+                )
+                .update({
+                    active:
+                        false
+                })
+                .eq(
+                    "active",
+                    true
+                );
+
+
+
+                if (
+                    stopError
+                ) {
+
+                    alert(
+                        stopError.message
+                    );
+
+                    return;
+
+                }
+
+
+
+                /* CREATE NEW SESSION */
+
+                const {
+                    error
+                } =
+                await db
+                .from(
+                    "voting_sessions"
+                )
+                .insert({
+
+                    house:
+                        house,
+
+                    active:
+                        true
+
+                });
+
+
+
+                if (
+                    error
+                ) {
+
+                    alert(
+                        error.message
+                    );
+
+                    return;
+
+                }
+
+
+
+                alert(
+                    house +
+                    " House voting started."
+                );
+
+
+                loadCurrentSession();
+
+            }
+
+        );
+
+    }
+);
+
+
+
+/* =========================
+   STOP VOTING
+========================= */
+
+document
+.getElementById("stop")
+.addEventListener(
+    "click",
+    async function() {
+
+
+        const confirmStop =
+            confirm(
+                "Stop the current voting session?"
+            );
+
+
+        if (
+            !confirmStop
+        ) {
+
+            return;
+
+        }
+
+
+
+        const {
+            error
+        } =
+        await db
+        .from(
+            "voting_sessions"
+        )
+        .update({
+            active:
+                false
+        })
+        .eq(
+            "active",
+            true
+        );
+
+
+
+        if (error) {
+
+            alert(
+                error.message
+            );
+
+            return;
+
+        }
+
+
+
+        loadCurrentSession();
+
+    }
+);
+
+
+
+/* =========================
+   CURRENT SESSION
+========================= */
+
+async function loadCurrentSession() {
+
+
+    const {
+        data,
+        error
+    } =
+    await db
+    .from(
+        "voting_sessions"
+    )
+    .select(
+        "id,house,active,created_at"
+    )
+    .order(
+        "id",
+        {
+            ascending:
+                false
+        }
+    )
+    .limit(1);
+
+
+
+    const box =
+        document
+        .getElementById(
+            "current"
+        );
+
+
+
+    if (error) {
+
+        box.textContent =
+            error.message;
+
+        return;
+
+    }
+
+
+
+    if (
+        !data ||
+        data.length === 0
+    ) {
+
+        box.textContent =
+            "No voting session.";
+
+        return;
+
+    }
+
+
+
+    const session =
+        data[0];
+
+
+
+    box.textContent =
+        "🏠 " +
+        session.house +
+        " House — " +
+        (
+            session.active
+            ? "🟢 ACTIVE"
+            : "⛔ STOPPED"
+        );
+
+}
+
+
+
+/* =========================
+   RESULTS
+========================= */
+
+document
+.getElementById(
+    "refreshResults"
+)
+.addEventListener(
+    "click",
+    loadResults
+);
+
+
+
+async function loadResults() {
+
+
+    const {
+        data,
+        error
+    } =
+    await db.rpc(
+        "get_vote_results"
+    );
+
+
+
+    const box =
+        document
+        .getElementById(
+            "results"
+        );
+
+
+
+    if (error) {
+
+        box.innerHTML =
+            `<p class="error">
+                ${escapeHTML(
+                    error.message
+                )}
+            </p>`;
+
+        return;
+
+    }
+
+
+
+    if (
+        !data ||
+        data.length === 0
+    ) {
+
+        box.innerHTML =
+            "<p>No votes yet.</p>";
+
+        return;
+
+    }
+
+
+
+    box.innerHTML =
+        data.map(
+            result => `
+
+            <div class="result">
+
+                <span>
+
+                    ${escapeHTML(
+                        result.house
+                    )}
+
+                    —
+
+                    ${
+                        result.gender ===
+                        "boy"
+                        ? "👦 Boy"
+                        : "👧 Girl"
+                    }
+
+                    —
+
+                    <strong>
+
+                        ${escapeHTML(
+                            result.candidate_name
+                        )}
+
+                    </strong>
+
+                </span>
+
+
+                <b>
+
+                    ${result.vote_count}
+
+                </b>
+
+            </div>
+
+        `
+        ).join("");
+
+}
+
+
+
+/* =========================
+   UI
+========================= */
+
+function showDashboard() {
+
+    document
+    .getElementById(
+        "loginCard"
+    )
+    .classList
+    .add("hidden");
+
+
+    document
+    .getElementById(
+        "dashboard"
+    )
+    .classList
+    .remove("hidden");
+
+}
+
+
+
+function showLoginMessage(
+    message,
+    error
+) {
+
+    const element =
+        document
+        .getElementById(
+            "loginMsg"
+        );
+
+
+    element.textContent =
+        message;
+
+
+    element.className =
+        error
+        ? "error"
+        : "success";
+
+}
+
+
+
+function escapeHTML(
+    text
+) {
+
+    return String(text)
+        .replace(
+            /[&<>"']/g,
+            function(character) {
+
+                return {
+
+                    "&":
+                        "&amp;",
+
+                    "<":
+                        "&lt;",
+
+                    ">":
+                        "&gt;",
+
+                    '"':
+                        "&quot;",
+
+                    "'":
+                        "&#039;"
+
+                }[character];
+
+            }
+        );
+
+}
+
+
+
+/* START */
+
+checkLogin();
+
+
+</script>
+
+</body>
+<button id="themeToggle" class="theme-toggle">
+    🌙 Dark Mode
+</button>
+</html>

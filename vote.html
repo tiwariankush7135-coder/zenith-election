@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Voting | Zenith Convent School</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<!-- DARK / LIGHT MODE -->
+<button id="themeToggle" class="theme-toggle">
+    🌙 Dark Mode
+</button>
+
+
+<header class="hero">
+
+    <div class="school-badge">
+        🏫 ZENITH CONVENT SCHOOL
+    </div>
+
+    <h1>
+        HOUSE VICE CAPTAIN ELECTION 2026
+    </h1>
+
+    <p>
+        🗳️ Supervised Voting Portal
+    </p>
+
+</header>
+
+
+<main class="container">
+
+
+    <!-- STATUS CARD -->
+
+    <section class="card">
+
+        <h2>🗳️ Voting Status</h2>
+
+        <p id="status">
+            Checking voting status...
+        </p>
+
+        <div
+            id="sessionBox"
+            class="session">
+
+            Please wait...
+
+        </div>
+
+    </section>
+
+
+
+    <!-- BALLOT -->
+
+    <section
+        id="ballot"
+        class="card hidden">
+
+        <h2 id="houseTitle">
+            🏠 House Voting
+        </h2>
+
+        <p class="muted">
+            Please select exactly one Boy and one Girl candidate.
+        </p>
+
+
+        <div class="rules">
+
+            <div>
+                👦 <strong>1 Boy</strong>
+            </div>
+
+            <div>
+                👧 <strong>1 Girl</strong>
+            </div>
+
+            <div>
+                🏠 <strong>Own House</strong>
+            </div>
+
+        </div>
+
+
+
+        <div class="two-col">
+
+
+            <!-- BOYS -->
+
+            <div>
+
+                <h3>
+                    👦 Boy Candidates
+                </h3>
+
+                <div
+                    id="boys"
+                    class="choices">
+
+                </div>
+
+            </div>
+
+
+
+            <!-- GIRLS -->
+
+            <div>
+
+                <h3>
+                    👧 Girl Candidates
+                </h3>
+
+                <div
+                    id="girls"
+                    class="choices">
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <button
+            id="submit"
+            class="button">
+
+            🗳️ SUBMIT VOTE
+
+        </button>
+
+
+        <p id="message"></p>
+
+    </section>
+
+
+</main>
+
+
+
+<footer>
+
+    Zenith Convent School © 2026
+
+</footer>
+
+
+
+<!-- SUPABASE LIBRARY -->
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+</script>
+
+
+<!-- YOUR SUPABASE CONFIG -->
+
+<script src="app.js"></script>
+
+
+
+<script>
+
+const {
+    createClient
+} = supabase;
+
+
+const db = createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+);
+
+
+let currentSession = null;
+
+
+
+/* ==========================================
+   LOAD ACTIVE VOTING SESSION
+========================================== */
+
+async function loadSession() {
+
+    const {
+        data,
+        error
+    } = await db
+        .from("voting_sessions")
+        .select(
+            "id, house, active"
+        )
+        .eq(
+            "active",
+            true
+        )
+        .order(
+            "id",
+            {
+                ascending: false
+            }
+        )
+        .limit(1);
+
+
+    if (error) {
+
+        console.error(error);
+
+        showStatus(
+            "❌ Unable to connect to the voting server.",
+            true
+        );
+
+        return;
+
+    }
+
+
+    if (
+        !data ||
+        data.length === 0
+    ) {
+
+        showStatus(
+            "⏸️ Voting is not active right now. Please ask your teacher.",
+            false
+        );
+
+        document
+            .getElementById("sessionBox")
+            .textContent =
+            "No active House session.";
+
+        return;
+
+    }
+
+
+    currentSession = data[0];
+
+
+    showStatus(
+        "🟢 Voting is ACTIVE",
+        false
+    );
+
+
+    document
+        .getElementById("sessionBox")
+        .textContent =
+        "🏠 " +
+        currentSession.house +
+        " House";
+
+
+    document
+        .getElementById("houseTitle")
+        .textContent =
+        "🏠 " +
+        currentSession.house +
+        " House";
+
+
+    document
+        .getElementById("ballot")
+        .classList
+        .remove("hidden");
+
+
+    await loadCandidates();
+
+}
+
+
+
+/* ==========================================
+   LOAD HOUSE CANDIDATES
+========================================== */
+
+async function loadCandidates() {
+
+    const {
+        data,
+        error
+    } = await db
+        .from("candidates")
+        .select(
+            "id,name,gender,house"
+        )
+        .eq(
+            "house",
+            currentSession.house
+        )
+        .eq(
+            "active",
+            true
+        )
+        .order(
+            "id",
+            {
+                ascending: true
+            }
+        );
+
+
+    if (error) {
+
+        console.error(error);
+
+        showMessage(
+            "❌ Candidates could not be loaded.",
+            true
+        );
+
+        return;
+
+    }
+
+
+    const boys =
+        document.getElementById(
+            "boys"
+        );
+
+
+    const girls =
+        document.getElementById(
+            "girls"
+        );
+
+
+    boys.innerHTML = "";
+
+    girls.innerHTML = "";
+
+
+
+    if (
+        !data ||
+        data.length === 0
+    ) {
+
+        showMessage(
+            "No active candidates found.",
+            true
+        );
+
+        return;
+
+    }
+
+
+
+    data.forEach(
+        candidate => {
+
+            const label =
+                document.createElement(
+                    "label"
+                );
+
+
+            label.className =
+                "choice candidate-card";
+
+
+            label.innerHTML = `
+
+                <input
+                    type="radio"
+                    name="${escapeHTML(candidate.gender)}"
+                    value="${candidate.id}"
+                >
+
+                <span class="candidate-name">
+
+                    ${escapeHTML(
+                        candidate.name
+                    )}
+
+                </span>
+
+            `;
+
+
+            if (
+                candidate.gender ===
+                "boy"
+            ) {
+
+                boys.appendChild(
+                    label
+                );
+
+            }
+
+
+            else if (
+                candidate.gender ===
+                "girl"
+            ) {
+
+                girls.appendChild(
+                    label
+                );
+
+            }
+
+        }
+    );
+
+}
+
+
+
+/* ==========================================
+   SUBMIT BUTTON
+========================================== */
+
+document
+    .getElementById("submit")
+    .addEventListener(
+        "click",
+        prepareVote
+    );
+
+
+
+/* ==========================================
+   CHECK SELECTION
+========================================== */
+
+function prepareVote() {
+
+    const selectedBoy =
+        document.querySelector(
+            'input[name="boy"]:checked'
+        );
+
+
+    const selectedGirl =
+        document.querySelector(
+            'input[name="girl"]:checked'
+        );
+
+
+
+    if (!selectedBoy) {
+
+        showMessage(
+            "⚠️ Please select one Boy candidate.",
+            true
+        );
+
+        return;
+
+    }
+
+
+
+    if (!selectedGirl) {
+
+        showMessage(
+            "⚠️ Please select one Girl candidate.",
+            true
+        );
+
+        return;
+
+    }
+
+
+
+    const boyName =
+        selectedBoy
+            .parentElement
+            .querySelector(
+                ".candidate-name"
+            )
+            .textContent
+            .trim();
+
+
+    const girlName =
+        selectedGirl
+            .parentElement
+            .querySelector(
+                ".candidate-name"
+            )
+            .textContent
+            .trim();
+
+
+
+    /* CONFIRMATION */
+
+    const confirmation = confirm(
+
+        "🗳️ CONFIRM YOUR VOTE\n\n" +
+
+        "👦 Boy: " +
+        boyName +
+        "\n" +
+
+        "👧 Girl: " +
+        girlName +
+        "\n\n" +
+
+        "Do you want to submit this vote?"
+
+    );
+
+
+    if (!confirmation) {
+
+        showMessage(
+            "Vote not submitted. You can change your selection.",
+            false
+        );
+
+        return;
+
+    }
+
+
+
+    submitVote(
+        selectedBoy.value,
+        selectedGirl.value
+    );
+
+}
+
+
+
+/* ==========================================
+   SUBMIT TO SUPABASE
+========================================== */
+
+async function submitVote(
+    boyId,
+    girlId
+) {
+
+
+    const button =
+        document.getElementById(
+            "submit"
+        );
+
+
+    button.disabled = true;
+
+
+    showMessage(
+        "⏳ Submitting your vote...",
+        false
+    );
+
+
+
+    const {
+        data,
+        error
+    } = await db.rpc(
+        "submit_house_vote",
+        {
+
+            p_session_id:
+                currentSession.id,
+
+            p_boy_candidate_id:
+                Number(boyId),
+
+            p_girl_candidate_id:
+                Number(girlId)
+
+        }
+    );
+
+
+
+    if (error) {
+
+        console.error(error);
+
+        button.disabled = false;
+
+
+        showMessage(
+            "❌ Vote could not be submitted: " +
+            error.message,
+            true
+        );
+
+        return;
+
+    }
+
+
+
+    /* SUCCESS */
+
+    showMessage(
+        "✅ Vote recorded successfully!",
+        false
+    );
+
+
+    document
+        .querySelectorAll(
+            'input[type="radio"]'
+        )
+        .forEach(
+            input => {
+                input.checked = false;
+            }
+        );
+
+
+    /*
+       Short confirmation period.
+       The teacher can then call
+       the next supervised student.
+    */
+
+    setTimeout(
+        () => {
+
+            button.disabled = false;
+
+            showMessage(
+                "Ready for the next supervised student.",
+                false
+            );
+
+        },
+        1800
+    );
+
+}
+
+
+
+/* ==========================================
+   STATUS
+========================================== */
+
+function showStatus(
+    text,
+    isError
+) {
+
+    const element =
+        document.getElementById(
+            "status"
+        );
+
+
+    element.textContent =
+        text;
+
+
+    element.className =
+        isError
+        ? "error"
+        : "success";
+
+}
+
+
+
+/* ==========================================
+   MESSAGE
+========================================== */
+
+function showMessage(
+    text,
+    isError
+) {
+
+    const element =
+        document.getElementById(
+            "message"
+        );
+
+
+    element.textContent =
+        text;
+
+
+    element.className =
+        isError
+        ? "error"
+        : "success";
+
+}
+
+
+
+/* ==========================================
+   HTML ESCAPE
+========================================== */
+
+function escapeHTML(
+    text
+) {
+
+    return String(text)
+        .replace(
+            /[&<>"']/g,
+            function(character) {
+
+                return {
+
+                    "&":
+                        "&amp;",
+
+                    "<":
+                        "&lt;",
+
+                    ">":
+                        "&gt;",
+
+                    '"':
+                        "&quot;",
+
+                    "'":
+                        "&#039;"
+
+                }[character];
+
+            }
+        );
+
+}
+
+
+
+/* ==========================================
+   DARK / LIGHT MODE
+========================================== */
+
+const themeToggle =
+    document.getElementById(
+        "themeToggle"
+    );
+
+
+if (themeToggle) {
+
+    const savedTheme =
+        localStorage.getItem(
+            "zenith-theme"
+        );
+
+
+    if (
+        savedTheme ===
+        "dark"
+    ) {
+
+        document.body
+            .classList
+            .add("dark");
+
+        themeToggle.textContent =
+            "☀️ Light Mode";
+
+    }
+
+
+
+    themeToggle
+        .addEventListener(
+            "click",
+            () => {
+
+                document.body
+                    .classList
+                    .toggle("dark");
+
+
+                const isDark =
+                    document.body
+                        .classList
+                        .contains(
+                            "dark"
+                        );
+
+
+                localStorage.setItem(
+                    "zenith-theme",
+                    isDark
+                    ? "dark"
+                    : "light"
+                );
+
+
+                themeToggle.textContent =
+                    isDark
+                    ? "☀️ Light Mode"
+                    : "🌙 Dark Mode";
+
+            }
+        );
+
+}
+
+
+
+/* ==========================================
+   START
+========================================== */
+
+loadSession();
+
+</script>
+
+</body>
+
+</html>
